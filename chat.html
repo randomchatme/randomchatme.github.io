@@ -20,6 +20,9 @@
     <div id="messages" class="messages"></div>
 
     <form id="composer" class="composer">
+      <button type="button" id="imageBtn" class="icon-btn" title="Photo bhejo">📷</button>
+      <button type="button" id="voiceBtn" class="icon-btn" title="Voice note (max 15s)">🎤</button>
+      <input id="imageInput" type="file" accept="image/*" hidden>
       <input id="msgInput" type="text" maxlength="1000" placeholder="Message type karo…" autocomplete="off">
       <button type="submit">Send</button>
     </form>
@@ -38,6 +41,8 @@
   </div>
 
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/nsfwjs@4.2.1/dist/nsfwjs.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/chat.js"></script>
 </body>

@@ -4,6 +4,8 @@
     return;
   }
   const interest = sessionStorage.getItem('rc_interest') || '';
+  const myNickname = localStorage.getItem('rc_nickname') || '';
+  const myAvatar = localStorage.getItem('rc_avatar') || '🙂';
 
   const statusText = document.getElementById('statusText');
   const messagesEl = document.getElementById('messages');
@@ -11,6 +13,9 @@
   const msgInput = document.getElementById('msgInput');
   const skipBtn = document.getElementById('skipBtn');
   const reportBtn = document.getElementById('reportBtn');
+  const imageBtn = document.getElementById('imageBtn');
+  const imageInput = document.getElementById('imageInput');
+  const voiceBtn = document.getElementById('voiceBtn');
 
   const reportModal = document.getElementById('reportModal');
   const reportReason = document.getElementById('reportReason');
@@ -23,6 +28,49 @@
     div.textContent = text;
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
+
+  function addVoiceBubble(dataUrl, duration, cls) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg media ' + cls;
+    const bubble = document.createElement('div');
+    bubble.className = 'voice-bubble';
+    const audio = new Audio(dataUrl);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '▶';
+    btn.addEventListener('click', () => {
+      if (audio.paused) { audio.play(); btn.textContent = '⏸'; }
+      else { audio.pause(); btn.textContent = '▶'; }
+    });
+    audio.addEventListener('ended', () => { btn.textContent = '▶'; });
+    const dur = document.createElement('span');
+    dur.className = 'dur';
+    dur.textContent = Math.round(duration || 0) + 's voice note';
+    bubble.appendChild(btn);
+    bubble.appendChild(dur);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addImageBubble(dataUrl, cls) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg media ' + cls;
+    const bubble = document.createElement('div');
+    bubble.className = 'image-bubble' + (cls === 'me' ? ' revealed' : '');
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    const veil = document.createElement('div');
+    veil.className = 'veil';
+    veil.textContent = '👁 Tap to view';
+    bubble.appendChild(img);
+    bubble.appendChild(veil);
+    bubble.addEventListener('click', () => bubble.classList.toggle('revealed'));
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
   function setStatus(text) {
@@ -33,28 +81,29 @@
 
   socket.on('connect', () => {
     setStatus('Dhund rahe hain…');
-    socket.emit('find-partner', { interest });
+    socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
   });
 
   socket.on('connect_error', () => {
     setStatus('Connect nahi ho paya. Thodi der me try karo.');
   });
 
-  socket.on('status', ({ state }) => {
+  socket.on('status', ({ state, partner }) => {
     if (state === 'waiting') {
       setStatus('Partner dhund rahe hain…');
       addMessage('Waiting for a stranger…', 'sys');
     } else if (state === 'matched') {
-      setStatus('Stranger se connect ho gaya');
-      addMessage('Connected — say hi!', 'sys');
+      const label = partner && partner.nickname ? `${partner.avatar || '🙂'} ${partner.nickname}` : 'Stranger';
+      setStatus(`${label} se connect ho gaya`);
+      addMessage(`Connected with ${label} — say hi!`, 'sys');
     } else if (state === 'partner_left') {
       setStatus('Stranger chala gaya');
       addMessage('Stranger has disconnected.', 'sys');
-      socket.emit('find-partner', { interest });
+      socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'left') {
       setStatus('Dhund rahe hain…');
       messagesEl.innerHTML = '';
-      socket.emit('find-partner', { interest });
+      socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'banned') {
       setStatus('Ye account/device banned hai');
       addMessage('You are banned from this service.', 'sys');
@@ -69,6 +118,14 @@
 
   socket.on('message', ({ text }) => {
     addMessage(text, 'them');
+  });
+
+  socket.on('voice', ({ data, mime, duration }) => {
+    addVoiceBubble(`data:${mime};base64,${data}`, duration, 'them');
+  });
+
+  socket.on('image', ({ data, mime }) => {
+    addImageBubble(`data:${mime};base64,${data}`, 'them');
   });
 
   composer.addEventListener('submit', (e) => {
@@ -94,5 +151,137 @@
     socket.emit('report', { reason: reportReason.value.trim() });
     reportModal.classList.add('hidden');
     reportReason.value = '';
+  });
+
+  // ---------------- Voice notes ----------------
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let recordStart = 0;
+  const MAX_RECORD_MS = 15000;
+  let recordTimer = null;
+
+  async function startRecording() {
+    if (mediaRecorder) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const durationSec = (Date.now() - recordStart) / 1000;
+        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+        if (blob.size > 0 && durationSec >= 0.5) sendVoiceBlob(blob, durationSec);
+        mediaRecorder = null;
+        voiceBtn.classList.remove('recording');
+      };
+      mediaRecorder.start();
+      recordStart = Date.now();
+      voiceBtn.classList.add('recording');
+      recordTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
+    } catch (e) {
+      addMessage('Mic permission nahi mili.', 'sys');
+    }
+  }
+
+  function stopRecording() {
+    clearTimeout(recordTimer);
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function sendVoiceBlob(blob, durationSec) {
+    const base64 = await blobToBase64(blob);
+    socket.emit('voice', { data: base64, mime: blob.type, duration: durationSec });
+    addVoiceBubble(URL.createObjectURL(blob), durationSec, 'me');
+  }
+
+  // Press-and-hold on desktop (mouse) and mobile (touch) to record.
+  voiceBtn.addEventListener('mousedown', startRecording);
+  voiceBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startRecording(); });
+  ['mouseup', 'mouseleave'].forEach((ev) => voiceBtn.addEventListener(ev, stopRecording));
+  voiceBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopRecording(); });
+
+  // ---------------- Images (client-side NSFW pre-check) ----------------
+  let nsfwModel = null;
+  let nsfwLoading = null;
+  function loadNsfwModel() {
+    if (nsfwModel) return Promise.resolve(nsfwModel);
+    if (!nsfwLoading) {
+      nsfwLoading = (typeof nsfwjs !== 'undefined' ? nsfwjs.load() : Promise.reject(new Error('nsfwjs unavailable')))
+        .then((m) => { nsfwModel = m; return m; })
+        .catch((e) => { nsfwLoading = null; throw e; });
+    }
+    return nsfwLoading;
+  }
+  // Warm the model up in the background as soon as the chat page opens, so
+  // the first photo someone sends doesn't have to wait for the download.
+  loadNsfwModel().catch(() => {});
+
+  function resizeImage(file, maxDim) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > height && width > maxDim) { height = Math.round(height * (maxDim / width)); width = maxDim; }
+        else if (height > maxDim) { width = Math.round(width * (maxDim / height)); height = maxDim; }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        resolve(canvas);
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  imageBtn.addEventListener('click', () => imageInput.click());
+
+  imageInput.addEventListener('change', async () => {
+    const file = imageInput.files[0];
+    imageInput.value = '';
+    if (!file) return;
+    addMessage('Image check ho rahi hai…', 'sys');
+    try {
+      const canvas = await resizeImage(file, 800);
+
+      let model;
+      try {
+        model = await loadNsfwModel();
+      } catch (e) {
+        addMessage('Content filter load nahi ho paya — image bhej nahi sakte abhi.', 'sys');
+        return;
+      }
+
+      const predictions = await model.classify(canvas);
+      const riskScore = predictions.reduce((sum, p) => {
+        return ['Porn', 'Hentai', 'Sexy'].includes(p.className) ? sum + p.probability : sum;
+      }, 0);
+      if (riskScore > 0.5) {
+        addMessage('Ye image rules ke against lagi (explicit content) — bhej nahi sakte.', 'sys');
+        return;
+      }
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      const base64 = dataUrl.split(',')[1];
+      if (base64.length > 700000) {
+        addMessage('Image bahut badi hai.', 'sys');
+        return;
+      }
+      socket.emit('image', { data: base64, mime: 'image/jpeg' });
+      addImageBubble(dataUrl, 'me');
+    } catch (e) {
+      addMessage('Image process nahi ho payi.', 'sys');
+    }
   });
 })();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="KBdCHtsj3r7dHXGNK2arcUmUTW8L3imKjeCHNhtECkw" />
 <title>RandomChatMe — Random Stranger Se Anonymous Text Chat (Free)</title>
-<meta name="description" content="RandomChatMe par random strangers se free anonymous text chat karo. No signup, no camera — sirf interest daalo aur turant kisi se baat shuru karo.">
+<meta name="description" content="RandomChatMe par random strangers se free anonymous chat karo — text, voice notes aur photos. No signup, no video call — sirf interest daalo aur turant kisi se baat shuru karo.">
 <meta name="keywords" content="random chat, anonymous chat, stranger chat, text chat, free chat, omegle jaisa, hindi chat, random chat with strangers, anonymous text chat">
 <link rel="canonical" href="https://randomchatme.github.io/">
 
@@ -37,7 +37,16 @@
   <main class="wrap">
     <div class="card">
       <h1>RandomChatMe</h1>
-      <p class="sub">Random strangers se anonymous text chat. No camera, no signup.</p>
+      <p class="sub">Random strangers se anonymous chat — text, voice notes aur photos. No video calls, no signup.</p>
+
+      <div class="profile-setup">
+        <span class="field-label">Apna look choose karo</span>
+        <div id="avatarPicker" class="avatar-picker"></div>
+        <label class="field">
+          <span>Nickname (optional)</span>
+          <input id="nickname" type="text" maxlength="16" placeholder="jaise: Rahul, Priya…">
+        </label>
+      </div>
 
       <label class="field">
         <span>Interest (optional)</span>
@@ -65,17 +74,43 @@
 
   <section class="about">
     <h2>RandomChatMe kya hai?</h2>
-    <p>RandomChatMe ek free anonymous text chat website hai jahan aap duniya bhar ke random strangers se bina signup ke baat kar sakte ho. Koi camera nahi, koi microphone nahi — sirf type karo aur turant kisi naye stranger se judo.</p>
-    <p>Interest daal kar similar logon se match ho sakte ho, ya khali chhod kar bilkul random chat shuru kar sakte ho. Har chat anonymous hai — na aapka naam dikhta hai na koi personal detail, sirf "Stranger".</p>
+    <p>RandomChatMe ek free anonymous chat website hai jahan aap duniya bhar ke random strangers se bina signup ke baat kar sakte ho — text, voice notes aur photos ke saath. Koi live video call nahi hai, aur photos bhejne se pehle automatically check hoti hain.</p>
+    <p>Interest daal kar similar logon se match ho sakte ho, ya khali chhod kar bilkul random chat shuru kar sakte ho. Chat anonymous rehti hai — sirf wahi nickname/avatar dikhta hai jo aap khud choose karte ho, koi personal detail share nahi hota.</p>
   </section>
 
   <script>
+    const AVATARS = ['🙂','😎','🐱','🐼','🦊','🐸','🤖','👻','🦁','🐧','🐵','🦄'];
+    const avatarPicker = document.getElementById('avatarPicker');
+    let selectedAvatar = localStorage.getItem('rc_avatar') || AVATARS[0];
+
+    function renderAvatars() {
+      avatarPicker.innerHTML = '';
+      AVATARS.forEach((a) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'avatar-opt' + (a === selectedAvatar ? ' selected' : '');
+        btn.textContent = a;
+        btn.addEventListener('click', () => {
+          selectedAvatar = a;
+          renderAvatars();
+        });
+        avatarPicker.appendChild(btn);
+      });
+    }
+    renderAvatars();
+
+    const nicknameInput = document.getElementById('nickname');
+    nicknameInput.value = localStorage.getItem('rc_nickname') || '';
+
     const agree = document.getElementById('agree');
     const startBtn = document.getElementById('startBtn');
     agree.addEventListener('change', () => { startBtn.disabled = !agree.checked; });
 
     startBtn.addEventListener('click', () => {
       const interest = document.getElementById('interest').value.trim();
+      const nickname = nicknameInput.value.trim().slice(0, 16);
+      localStorage.setItem('rc_nickname', nickname);
+      localStorage.setItem('rc_avatar', selectedAvatar);
       sessionStorage.setItem('rc_agreed', '1');
       sessionStorage.setItem('rc_interest', interest);
       window.location.href = 'chat.html';
