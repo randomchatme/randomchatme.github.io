@@ -7,10 +7,12 @@
 <title>Admin — RandomChatMe</title>
 <style>
   body { background:#0f1115; color:#eef0f3; font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin:0; padding:20px; }
-  h1 { font-size:20px; }
-  .row { display:flex; gap:8px; margin-bottom:16px; }
-  input { flex:1; padding:8px; border-radius:6px; border:1px solid #272b35; background:#171a21; color:#eef0f3; }
+  h1 { font-size:20px; margin-bottom:4px; }
+  h2 { font-size:15px; color:#a7add0; margin:28px 0 10px; }
+  .row { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  input { flex:1; min-width:160px; padding:8px; border-radius:6px; border:1px solid #272b35; background:#171a21; color:#eef0f3; }
   button { padding:8px 14px; border-radius:6px; border:none; background:#5b8cff; color:white; cursor:pointer; }
+  button:hover { opacity:0.9; }
   .report { background:#171a21; border:1px solid #272b35; border-radius:10px; padding:14px; margin-bottom:12px; }
   .report.reviewed { opacity:0.5; }
   .meta { color:#9aa3b2; font-size:12px; margin-bottom:8px; }
@@ -18,38 +20,134 @@
   .actions { display:flex; gap:8px; }
   .actions button { font-size:12px; padding:6px 10px; }
   .danger { background:#ff5b6e; }
+  .muted { color:#9aa3b2; }
+
+  /* ---- dashboard stat cards ---- */
+  .stat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:10px; margin-bottom:8px; }
+  .stat-card { background:#171a21; border:1px solid #272b35; border-radius:10px; padding:12px 14px; }
+  .stat-card .label { font-size:11.5px; color:#9aa3b2; margin-bottom:4px; }
+  .stat-card .value { font-size:20px; font-weight:700; }
+  .stat-card .value.small { font-size:14px; font-weight:600; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; margin-left:6px; }
+  .pill.ok { background:rgba(52,211,153,0.15); color:#34d399; }
+  .pill.warn { background:rgba(255,184,0,0.15); color:#e0a500; }
+
+  .ban-item { display:flex; justify-content:space-between; align-items:center; background:#171a21; border:1px solid #272b35; border-radius:8px; padding:8px 12px; margin-bottom:8px; font-size:13px; }
+  .ban-item .hash { font-family:monospace; color:#a7add0; }
+  .ban-item button { font-size:12px; padding:5px 10px; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { background:#171a21; border:1px solid #272b35; color:#9aa3b2; }
+  .tabs button.active { background:#5b8cff; color:#fff; border-color:transparent; }
+  .hidden { display:none; }
 </style>
 </head>
 <body>
-  <h1>Report review</h1>
+  <h1>RandomChatMe Admin</h1>
+  <p class="muted" style="margin-top:0;font-size:13px;">Live stats, moderation queue, and ban management.</p>
+
   <div class="row">
     <input id="backend" placeholder="Backend URL, e.g. https://randomchatme-backend.onrender.com">
     <input id="key" type="password" placeholder="Admin key">
-    <button id="load">Load reports</button>
+    <button id="load">Connect</button>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9aa3b2;">
+      <input type="checkbox" id="autoRefresh" style="flex:none;width:auto;" checked> Auto-refresh (5s)
+    </label>
   </div>
-  <div id="list"></div>
+
+  <h2>📊 Real-time Statistics</h2>
+  <div id="statGrid" class="stat-grid">
+    <div class="stat-card"><div class="label">Online Users</div><div class="value" id="statOnline">—</div></div>
+    <div class="stat-card"><div class="label">Active Chats</div><div class="value" id="statActive">—</div></div>
+    <div class="stat-card"><div class="label">Waiting (queue)</div><div class="value" id="statWaiting">—</div></div>
+    <div class="stat-card"><div class="label">Moderation Queue</div><div class="value" id="statPending">—</div></div>
+    <div class="stat-card"><div class="label">Banned Users</div><div class="value" id="statBanned">—</div></div>
+    <div class="stat-card"><div class="label">Server Uptime</div><div class="value small" id="statUptime">—</div></div>
+  </div>
+
+  <h2>🛡 AI Moderation / Content Safety <span class="muted" style="font-size:11.5px;font-weight:400;">(rule-based text filter + client-side NSFW image check)</span></h2>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="label">Text messages checked</div><div class="value small" id="modTextChecked">—</div></div>
+    <div class="stat-card"><div class="label">Text blocked by filter</div><div class="value small" id="modTextBlocked">—</div></div>
+    <div class="stat-card"><div class="label">Images relayed</div><div class="value small" id="modImagesOk">—</div></div>
+    <div class="stat-card"><div class="label">Images blocked (size cap)</div><div class="value small" id="modImagesBlocked">—</div></div>
+    <div class="stat-card"><div class="label">Voice notes relayed</div><div class="value small" id="modVoiceOk">—</div></div>
+    <div class="stat-card"><div class="label">GIFs blocked (bad host)</div><div class="value small" id="modGifBlocked">—</div></div>
+  </div>
+
+  <h2>⚙️ Server Health</h2>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="label">Memory (RSS)</div><div class="value small" id="healthMem">—</div></div>
+    <div class="stat-card"><div class="label">Started</div><div class="value small" id="healthStarted">—</div></div>
+    <div class="stat-card"><div class="label">Connection</div><div class="value small" id="healthConn">—</div></div>
+  </div>
+
+  <div class="tabs">
+    <button id="tabReports" class="active">🚩 Moderation Queue</button>
+    <button id="tabBans">⛔ Banned Users</button>
+  </div>
+
+  <div id="reportsPane">
+    <div id="list"></div>
+  </div>
+
+  <div id="bansPane" class="hidden">
+    <div id="bansList"></div>
+  </div>
 
   <script>
     const backendInput = document.getElementById('backend');
     const keyInput = document.getElementById('key');
     const list = document.getElementById('list');
+    const bansList = document.getElementById('bansList');
+    const autoRefresh = document.getElementById('autoRefresh');
+    let refreshTimer = null;
 
     backendInput.value = localStorage.getItem('rc_admin_backend') || '';
     keyInput.value = localStorage.getItem('rc_admin_key') || '';
 
-    async function loadReports() {
-      const backend = backendInput.value.trim();
+    function currentCreds() {
+      const backend = backendInput.value.trim().replace(/\/$/, '');
       const key = keyInput.value.trim();
       localStorage.setItem('rc_admin_backend', backend);
       localStorage.setItem('rc_admin_key', key);
-      list.innerHTML = 'Loading…';
+      return { backend, key };
+    }
+
+    function fmtDuration(seconds) {
+      const d = Math.floor(seconds / 86400);
+      const h = Math.floor((seconds % 86400) / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      if (d > 0) return `${d}d ${h}h`;
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    async function loadStats() {
+      const { backend, key } = currentCreds();
+      if (!backend || !key) return;
       try {
-        const res = await fetch(`${backend}/admin/reports?key=${encodeURIComponent(key)}`);
-        if (!res.ok) { list.innerHTML = 'Unauthorized or error.'; return; }
-        const reports = await res.json();
-        render(reports, backend, key);
+        const res = await fetch(`${backend}/admin/stats?key=${encodeURIComponent(key)}`);
+        if (!res.ok) { document.getElementById('healthConn').innerHTML = '<span class="pill warn">unauthorized</span>'; return; }
+        const s = await res.json();
+        document.getElementById('statOnline').textContent = s.onlineUsers;
+        document.getElementById('statActive').textContent = s.activeChats;
+        document.getElementById('statWaiting').textContent = s.waiting;
+        document.getElementById('statPending').textContent = s.unresolvedReports;
+        document.getElementById('statBanned').textContent = s.bannedPermanent + s.bannedTemporary;
+        document.getElementById('statUptime').textContent = fmtDuration(s.uptimeSeconds);
+
+        document.getElementById('modTextChecked').textContent = s.moderation.textChecked;
+        document.getElementById('modTextBlocked').textContent = s.moderation.textBlocked;
+        document.getElementById('modImagesOk').textContent = s.moderation.imagesRelayed;
+        document.getElementById('modImagesBlocked').textContent = s.moderation.imagesBlockedSize;
+        document.getElementById('modVoiceOk').textContent = s.moderation.voiceRelayed;
+        document.getElementById('modGifBlocked').textContent = s.moderation.gifsBlockedHost;
+
+        document.getElementById('healthMem').textContent = `${s.memoryMB} MB`;
+        document.getElementById('healthStarted').textContent = new Date(s.startedAt).toLocaleString();
+        document.getElementById('healthConn').innerHTML = '<span class="pill ok">connected</span>';
       } catch (e) {
-        list.innerHTML = 'Could not reach backend.';
+        document.getElementById('healthConn').innerHTML = '<span class="pill warn">unreachable</span>';
       }
     }
 
@@ -66,14 +164,27 @@
       return `<div>${esc(m.text)}</div>`;
     }
 
-    function render(reports, backend, key) {
-      if (!reports.length) { list.innerHTML = '<p>No reports.</p>'; return; }
+    async function loadReports() {
+      const { backend, key } = currentCreds();
+      list.innerHTML = 'Loading…';
+      try {
+        const res = await fetch(`${backend}/admin/reports?key=${encodeURIComponent(key)}`);
+        if (!res.ok) { list.innerHTML = 'Unauthorized or error.'; return; }
+        const reports = await res.json();
+        renderReports(reports, backend, key);
+      } catch (e) {
+        list.innerHTML = 'Could not reach backend.';
+      }
+    }
+
+    function renderReports(reports, backend, key) {
+      if (!reports.length) { list.innerHTML = '<p class="muted">No reports.</p>'; return; }
       list.innerHTML = '';
       reports.forEach((r) => {
         const div = document.createElement('div');
         div.className = 'report' + (r.reviewed ? ' reviewed' : '');
         div.innerHTML = `
-          <div class="meta">${new Date(r.at).toLocaleString()} · reason: ${r.reason || 'none'} · reported user: ${r.reportedHash ? r.reportedHash.slice(0,10) + '…' : 'unknown (already left)'}</div>
+          <div class="meta">${new Date(r.at).toLocaleString()} · reason: ${esc(r.reason || 'none')} · reported user: ${r.reportedHash ? r.reportedHash.slice(0,10) + '…' : 'unknown (already left)'}</div>
           <div class="transcript">${r.transcript.map(renderTranscriptEntry).join('') || '(no messages)'}</div>
           <div class="actions">
             <button data-action="resolve" data-id="${r.id}">Mark reviewed</button>
@@ -90,6 +201,7 @@
             body: JSON.stringify({ id: btn.dataset.id }),
           });
           loadReports();
+          loadStats();
         });
       });
       list.querySelectorAll('button[data-action="ban"]').forEach((btn) => {
@@ -100,11 +212,82 @@
             body: JSON.stringify({ hash: btn.dataset.hash }),
           });
           loadReports();
+          loadBans();
+          loadStats();
         });
       });
     }
 
-    document.getElementById('load').addEventListener('click', loadReports);
+    async function loadBans() {
+      const { backend, key } = currentCreds();
+      bansList.innerHTML = 'Loading…';
+      try {
+        const res = await fetch(`${backend}/admin/bans?key=${encodeURIComponent(key)}`);
+        if (!res.ok) { bansList.innerHTML = 'Unauthorized or error.'; return; }
+        const bans = await res.json();
+        renderBans(bans, backend, key);
+      } catch (e) {
+        bansList.innerHTML = 'Could not reach backend.';
+      }
+    }
+
+    function renderBans(bans, backend, key) {
+      if (!bans.length) { bansList.innerHTML = '<p class="muted">No active bans.</p>'; return; }
+      bansList.innerHTML = '';
+      bans.forEach((b) => {
+        const div = document.createElement('div');
+        div.className = 'ban-item';
+        const until = b.permanent ? 'Permanent' : `Until ${new Date(b.expiresAt).toLocaleString()}`;
+        div.innerHTML = `
+          <span class="hash">${b.hash.slice(0, 16)}… <span class="muted">(${until})</span></span>
+          <button data-hash="${b.hash}">Unban</button>
+        `;
+        bansList.appendChild(div);
+      });
+      bansList.querySelectorAll('button[data-hash]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await fetch(`${backend}/admin/unban?key=${encodeURIComponent(key)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hash: btn.dataset.hash }),
+          });
+          loadBans();
+          loadStats();
+        });
+      });
+    }
+
+    function loadAll() {
+      loadStats();
+      loadReports();
+      loadBans();
+    }
+
+    function startAutoRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      if (autoRefresh.checked) {
+        refreshTimer = setInterval(loadStats, 5000);
+      }
+    }
+
+    document.getElementById('load').addEventListener('click', () => { loadAll(); startAutoRefresh(); });
+    autoRefresh.addEventListener('change', startAutoRefresh);
+
+    document.getElementById('tabReports').addEventListener('click', () => {
+      document.getElementById('tabReports').classList.add('active');
+      document.getElementById('tabBans').classList.remove('active');
+      document.getElementById('reportsPane').classList.remove('hidden');
+      document.getElementById('bansPane').classList.add('hidden');
+    });
+    document.getElementById('tabBans').addEventListener('click', () => {
+      document.getElementById('tabBans').classList.add('active');
+      document.getElementById('tabReports').classList.remove('active');
+      document.getElementById('bansPane').classList.remove('hidden');
+      document.getElementById('reportsPane').classList.add('hidden');
+      loadBans();
+    });
+
+    // Auto-connect if creds are already saved from a previous visit.
+    if (backendInput.value && keyInput.value) { loadAll(); startAutoRefresh(); }
   </script>
 </body>
 </html>
