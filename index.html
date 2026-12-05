@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b8cff">
 <script src="js/theme.js"></script>
 
 <meta property="og:type" content="website">
@@ -72,10 +74,63 @@
         </label>
       </div>
 
-      <label class="field">
+      <div class="field">
         <span>Interest (optional)</span>
-        <input id="interest" type="text" maxlength="30" placeholder="jaise: music, gaming, movies">
-      </label>
+        <div id="interestChips" class="chip-row"></div>
+        <input id="interest" type="text" maxlength="30" placeholder="ya apna likho…" style="margin-top:8px">
+      </div>
+
+      <div class="filters-row">
+        <label class="field">
+          <span>Country</span>
+          <select id="country">
+            <option value="">Koi bhi</option>
+            <option value="IN">🇮🇳 India</option>
+            <option value="US">🇺🇸 USA</option>
+            <option value="GB">🇬🇧 UK</option>
+            <option value="PK">🇵🇰 Pakistan</option>
+            <option value="BD">🇧🇩 Bangladesh</option>
+            <option value="NP">🇳🇵 Nepal</option>
+            <option value="AE">🇦🇪 UAE</option>
+            <option value="CA">🇨🇦 Canada</option>
+            <option value="AU">🇦🇺 Australia</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Language</span>
+          <select id="language">
+            <option value="">Koi bhi</option>
+            <option value="hi">Hindi</option>
+            <option value="en">English</option>
+            <option value="ur">Urdu</option>
+            <option value="bn">Bangla</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="filters-row">
+        <label class="field">
+          <span>Aapka gender (optional)</span>
+          <select id="gender">
+            <option value="">Batana nahi chahte</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Match kis se chahiye (optional)</span>
+          <select id="genderPref">
+            <option value="">Koi bhi</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">Gender preference tabhi kaam karta hai jab dusra bhi compatible ho — ye kisi ek gender ko akela target karne ke liye use nahi ho sakta.</p>
 
       <div class="rules">
         <h2>Rules of the room</h2>
@@ -103,6 +158,21 @@
   </section>
 
   <p class="safety-link"><a href="safety.html">🛡 Safety Center — rules, blocking aur reporting ke baare mein</a></p>
+
+  <button id="feedbackFab" class="feedback-fab" title="Feedback do">💬</button>
+  <div id="feedbackModal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Feedback do</h3>
+      <div id="feedbackStars" class="feedback-stars">
+        <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+      </div>
+      <textarea id="feedbackMsg" maxlength="500" rows="3" placeholder="Kuch bhi bata sakte ho (optional)"></textarea>
+      <div class="modal-actions">
+        <button id="feedbackCancel">Cancel</button>
+        <button id="feedbackSend" class="danger" style="background:var(--grad);color:#fff">Bhejein</button>
+      </div>
+    </div>
+  </div>
 
   <script src="js/config.js"></script>
   <script>
@@ -139,12 +209,55 @@
     const nicknameInput = document.getElementById('nickname');
     nicknameInput.value = localStorage.getItem('rc_nickname') || '';
 
+    // ---------------- Interest category chips ----------------
+    const INTEREST_CATEGORIES = ['Music', 'Movies/TV', 'Gaming', 'Sports', 'Travel', 'Tech', 'Education', 'Random'];
+    const interestInput = document.getElementById('interest');
+    const interestChips = document.getElementById('interestChips');
+    let selectedChip = '';
+    function renderChips() {
+      interestChips.innerHTML = '';
+      INTEREST_CATEGORIES.forEach((c) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip' + (c === selectedChip ? ' selected' : '');
+        chip.textContent = c;
+        chip.addEventListener('click', () => {
+          selectedChip = (selectedChip === c) ? '' : c;
+          interestInput.value = selectedChip;
+          renderChips();
+        });
+        interestChips.appendChild(chip);
+      });
+    }
+    renderChips();
+    interestInput.addEventListener('input', () => {
+      if (!INTEREST_CATEGORIES.includes(interestInput.value)) { selectedChip = ''; renderChips(); }
+    });
+
+    // Restore saved filter preferences
+    const countrySel = document.getElementById('country');
+    const languageSel = document.getElementById('language');
+    const genderSel = document.getElementById('gender');
+    const genderPrefSel = document.getElementById('genderPref');
+    countrySel.value = localStorage.getItem('rc_country') || '';
+    languageSel.value = localStorage.getItem('rc_language') || '';
+    genderSel.value = localStorage.getItem('rc_gender') || '';
+    genderPrefSel.value = localStorage.getItem('rc_genderPref') || '';
+
     const agree = document.getElementById('agree');
     const startBtn = document.getElementById('startBtn');
     agree.addEventListener('change', () => { startBtn.disabled = !agree.checked; });
 
     startBtn.addEventListener('click', () => {
       const interest = document.getElementById('interest').value.trim();
+      localStorage.setItem('rc_country', countrySel.value);
+      localStorage.setItem('rc_language', languageSel.value);
+      localStorage.setItem('rc_gender', genderSel.value);
+      localStorage.setItem('rc_genderPref', genderPrefSel.value);
+      sessionStorage.setItem('rc_country', countrySel.value);
+      sessionStorage.setItem('rc_language', languageSel.value);
+      sessionStorage.setItem('rc_gender', genderSel.value);
+      sessionStorage.setItem('rc_genderPref', genderPrefSel.value);
       const nickname = nicknameInput.value.trim().slice(0, 16);
       localStorage.setItem('rc_nickname', nickname);
       localStorage.setItem('rc_avatar', selectedAvatar);
@@ -157,6 +270,42 @@
       e.preventDefault();
       alert('Terms: 18+ only. No nudity/hate/harassment. Personal info share na karein. Rule todne par ban.');
     });
+
+    // ---------------- Feedback widget ----------------
+    const feedbackFab = document.getElementById('feedbackFab');
+    const feedbackModal = document.getElementById('feedbackModal');
+    const feedbackStars = document.getElementById('feedbackStars');
+    const feedbackMsg = document.getElementById('feedbackMsg');
+    let feedbackRating = 0;
+    function renderStars() {
+      [...feedbackStars.children].forEach((s) => {
+        s.classList.toggle('filled', Number(s.dataset.v) <= feedbackRating);
+      });
+    }
+    feedbackStars.addEventListener('click', (e) => {
+      if (e.target.dataset.v) { feedbackRating = Number(e.target.dataset.v); renderStars(); }
+    });
+    feedbackFab.addEventListener('click', () => feedbackModal.classList.remove('hidden'));
+    document.getElementById('feedbackCancel').addEventListener('click', () => feedbackModal.classList.add('hidden'));
+    document.getElementById('feedbackSend').addEventListener('click', async () => {
+      if (!feedbackRating) { alert('Pehle rating do (1-5 stars)'); return; }
+      try {
+        await fetch(`${BACKEND_URL}/feedback`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rating: feedbackRating, message: feedbackMsg.value.trim() }),
+        });
+      } catch (e) {}
+      feedbackModal.classList.add('hidden');
+      feedbackMsg.value = '';
+      feedbackRating = 0;
+      renderStars();
+      alert('Dhanyavaad! Aapka feedback mil gaya.');
+    });
+
+    // ---------------- PWA install ----------------
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>

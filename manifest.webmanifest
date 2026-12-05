@@ -1,0 +1,15 @@
+{
+  "name": "RandomChatMe — Anonymous Chat",
+  "short_name": "RandomChatMe",
+  "description": "Free anonymous text chat with random strangers — no signup, no camera.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#5b8cff",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

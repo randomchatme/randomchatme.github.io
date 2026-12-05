@@ -6,6 +6,10 @@
   const interest = sessionStorage.getItem('rc_interest') || '';
   const myNickname = localStorage.getItem('rc_nickname') || '';
   const myAvatar = localStorage.getItem('rc_avatar') || '🙂';
+  const myCountry = sessionStorage.getItem('rc_country') || '';
+  const myLanguage = sessionStorage.getItem('rc_language') || '';
+  const myGender = sessionStorage.getItem('rc_gender') || '';
+  const myGenderPref = sessionStorage.getItem('rc_genderPref') || '';
 
   const statusText = document.getElementById('statusText');
   const messagesEl = document.getElementById('messages');
@@ -26,6 +30,12 @@
   const searchingText = document.getElementById('searchingText');
   const queueStatus = document.getElementById('queueStatus');
   const queueOnline = document.getElementById('queueOnline');
+  const friendBtn = document.getElementById('friendBtn');
+  const gifBtn = document.getElementById('gifBtn');
+  const gifPanel = document.getElementById('gifPanel');
+  const gifSearch = document.getElementById('gifSearch');
+  const gifResults = document.getElementById('gifResults');
+  let friendRequestSent = false;
 
   const reportModal = document.getElementById('reportModal');
   const reportReason = document.getElementById('reportReason');
@@ -98,6 +108,54 @@
     bubble.appendChild(time);
     bubble.addEventListener('click', () => bubble.classList.toggle('revealed'));
     wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addGifBubble(url, cls, at) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg media ' + cls;
+    const bubble = document.createElement('div');
+    bubble.className = 'image-bubble revealed'; // GIFs come pre-rated by Giphy — no blur veil needed
+    const img = document.createElement('img');
+    img.src = url;
+    const time = document.createElement('span');
+    time.className = 'msg-time img-time';
+    time.textContent = fmtTime(at);
+    bubble.appendChild(img);
+    bubble.appendChild(time);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ---------------- Mutual friend request ----------------
+  function addFriendPrompt(fromLabel) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg sys friend-prompt';
+    const label = document.createElement('div');
+    label.textContent = `${fromLabel} aapko friend add karna chahta hai (future me priority se match honge)`;
+    const row = document.createElement('div');
+    row.className = 'friend-prompt-actions';
+    const acceptBtn = document.createElement('button');
+    acceptBtn.type = 'button';
+    acceptBtn.textContent = 'Accept';
+    acceptBtn.addEventListener('click', () => {
+      socket.emit('friend-accept');
+      wrap.remove();
+    });
+    const declineBtn = document.createElement('button');
+    declineBtn.type = 'button';
+    declineBtn.className = 'danger';
+    declineBtn.textContent = 'Decline';
+    declineBtn.addEventListener('click', () => {
+      socket.emit('friend-decline');
+      wrap.remove();
+    });
+    row.appendChild(acceptBtn);
+    row.appendChild(declineBtn);
+    wrap.appendChild(label);
+    wrap.appendChild(row);
     messagesEl.appendChild(wrap);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -192,6 +250,15 @@
 
   const socket = io(BACKEND_URL, { transports: ['websocket', 'polling'], reconnection: true });
 
+  function findPartner() {
+    friendRequestSent = false;
+    friendBtn.disabled = false;
+    socket.emit('find-partner', {
+      interest, nickname: myNickname, avatar: myAvatar,
+      country: myCountry, language: myLanguage, gender: myGender, genderPref: myGenderPref,
+    });
+  }
+
   // If the first connect takes too long (Render free-tier backend waking up
   // from sleep can take 20-30s), tell the user what's happening instead of
   // leaving them staring at "Connecting…".
@@ -205,7 +272,7 @@
     clearTimeout(slowConnectTimer);
     hideBanner();
     setStatus('Dhund rahe hain…');
-    socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
+    findPartner();
   });
 
   socket.on('connect_error', () => {
@@ -225,7 +292,7 @@
   socket.on('reconnect', () => {
     hideBanner();
     setStatus('Dhund rahe hain…');
-    socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
+    findPartner();
   });
 
   socket.io.on('reconnect_failed', () => {
@@ -249,13 +316,13 @@
       addMessage('Stranger has disconnected.', 'sys');
       typingIndicator.classList.add('hidden');
       hideStarters();
-      socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
+      findPartner();
     } else if (state === 'left') {
       setStatus('Dhund rahe hain…');
       messagesEl.innerHTML = '';
       typingIndicator.classList.add('hidden');
       hideStarters();
-      socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
+      findPartner();
     } else if (state === 'banned') {
       setStatus('Ye account/device banned hai');
       addMessage('You are banned from this service.', 'sys');
@@ -281,6 +348,21 @@
   socket.on('image', ({ data, mime, at }) => {
     hideStarters();
     addImageBubble(`data:${mime};base64,${data}`, 'them', at);
+  });
+
+  socket.on('gif', ({ url, at }) => {
+    hideStarters();
+    addGifBubble(url, 'them', at);
+  });
+
+  socket.on('friend-request', ({ from }) => {
+    addFriendPrompt(from || 'Stranger');
+  });
+  socket.on('friend-accepted', () => {
+    addMessage('🤝 Ab tum dono friends ho — future me online hone par priority se phir match ho sakte ho.', 'sys');
+  });
+  socket.on('friend-declined', () => {
+    addMessage('Friend request accept nahi hui.', 'sys');
   });
 
   socket.on('typing', () => {
@@ -325,6 +407,14 @@
 
   skipBtn.addEventListener('click', () => {
     socket.emit('skip');
+  });
+
+  friendBtn.addEventListener('click', () => {
+    if (friendRequestSent) return;
+    friendRequestSent = true;
+    friendBtn.disabled = true;
+    socket.emit('friend-request');
+    addMessage('Friend request bhej diya gaya.', 'sys');
   });
 
   blockBtn.addEventListener('click', () => {
@@ -512,4 +602,50 @@
     if (e.target === emojiBtn || emojiPanel.contains(e.target)) return;
     emojiPanel.classList.add('hidden');
   });
+
+  // ---------------- GIF picker (Giphy, moderated — pg-13 rated) ----------------
+  if (typeof GIPHY_API_KEY === 'undefined' || !GIPHY_API_KEY) {
+    gifBtn.disabled = true;
+    gifBtn.title = 'GIF sharing: abhi configure nahi hai';
+  } else {
+    let gifDebounce = null;
+    function renderGifResults(gifs) {
+      gifResults.innerHTML = '';
+      gifs.forEach((g) => {
+        const img = document.createElement('img');
+        img.src = g.images.fixed_width_small.url;
+        img.loading = 'lazy';
+        img.addEventListener('click', () => {
+          const fullUrl = g.images.fixed_height.url;
+          socket.emit('gif', { url: fullUrl });
+          addGifBubble(fullUrl, 'me', Date.now());
+          hideStarters();
+          gifPanel.classList.add('hidden');
+        });
+        gifResults.appendChild(img);
+      });
+    }
+    function searchGifs(q) {
+      const endpoint = q
+        ? `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_API_KEY}&q=${encodeURIComponent(q)}&limit=16&rating=pg-13`
+        : `https://api.giphy.com/v1/gifs/trending?api_key=${GIPHY_API_KEY}&limit=16&rating=pg-13`;
+      fetch(endpoint)
+        .then((r) => r.json())
+        .then((d) => renderGifResults(d.data || []))
+        .catch(() => { gifResults.innerHTML = '<p class="nsfw-blocked-note">GIF load nahi ho paye.</p>'; });
+    }
+    gifBtn.addEventListener('click', () => {
+      gifPanel.classList.toggle('hidden');
+      if (!gifPanel.classList.contains('hidden') && !gifResults.children.length) searchGifs('');
+    });
+    gifSearch.addEventListener('input', () => {
+      clearTimeout(gifDebounce);
+      gifDebounce = setTimeout(() => searchGifs(gifSearch.value.trim()), 400);
+    });
+    document.addEventListener('click', (e) => {
+      if (gifPanel.classList.contains('hidden')) return;
+      if (e.target === gifBtn || gifPanel.contains(e.target)) return;
+      gifPanel.classList.add('hidden');
+    });
+  }
 })();

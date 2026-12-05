@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b8cff">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
 </head>
@@ -32,6 +34,7 @@
       </div>
       <div class="actions">
         <button class="theme-toggle" title="Theme badlo">☀️</button>
+        <button id="friendBtn" title="Friend request bhejo">👥+</button>
         <button id="skipBtn">Skip</button>
         <button id="blockBtn" class="danger" title="Ye stranger dobara match nahi hoga">Block</button>
         <button id="reportBtn" class="danger">Report</button>
@@ -50,8 +53,13 @@
     <div id="typingIndicator" class="typing-indicator hidden">Stranger type kar raha hai…</div>
 
     <div id="emojiPanel" class="emoji-panel hidden"></div>
+    <div id="gifPanel" class="gif-panel hidden">
+      <input id="gifSearch" type="text" placeholder="GIF search karo…">
+      <div id="gifResults" class="gif-results"></div>
+    </div>
     <form id="composer" class="composer">
       <button type="button" id="emojiBtn" class="icon-btn" title="Emoji">😊</button>
+      <button type="button" id="gifBtn" class="icon-btn" title="GIF bhejo">🎞</button>
       <button type="button" id="imageBtn" class="icon-btn" title="Photo bhejo">📷</button>
       <button type="button" id="voiceBtn" class="icon-btn" title="Voice note (max 15s)">🎤</button>
       <input id="imageInput" type="file" accept="image/*" hidden>
@@ -80,5 +88,6 @@
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@4.2.1/dist/browser/nsfwjs.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/chat.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
