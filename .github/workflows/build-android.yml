@@ -73,16 +73,28 @@ jobs:
 
       - name: Collect APK
         run: |
+          set -e
+          mkdir -p build-output
+          find . -maxdepth 4 -iname "*.apk" -not -path "./build-output/*" -exec cp {} build-output/ \;
+          ls -la build-output/
+          # Normalize to one predictable filename for the download link.
+          # IMPORTANT: "*signed*.apk" also matches "app-release-UNsigned-aligned.apk"
+          # (the pre-signing intermediate Bubblewrap leaves behind), so that glob
+          # alone silently picked the wrong, unsigned file on some runs, producing
+          # an APK Android refuses to install. Explicitly exclude "unsigned" first.
+          apk=$(find build-output -iname "*.apk" -iname "*signed*" -not -iname "*unsigned*" | head -n1)
+          if [ -z "$apk" ]; then
+            echo "::error::No signed APK found among build-output/*.apk — refusing to publish an unsigned APK."
+            ls -la build-output/
+            exit 1
+          fi
           mkdir -p dist
-          find . -maxdepth 4 -iname "*.apk" -exec cp {} dist/ \;
-          ls -la dist/
-          # Normalize to one predictable filename for the download link
-          apk=$(find dist -iname "*signed*.apk" | head -n1)
-          if [ -z "$apk" ]; then apk=$(find dist -iname "*.apk" | head -n1); fi
           cp "$apk" dist/randomchatme.apk
+          echo "Selected signed APK: $apk"
 
-      - name: Print signing certificate fingerprint (for assetlinks.json)
+      - name: Verify APK is signed, and print its certificate fingerprint (for assetlinks.json)
         run: |
+          set -e
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs dist/randomchatme.apk | tee cert-info.txt
 
       - name: Upload build artifact
