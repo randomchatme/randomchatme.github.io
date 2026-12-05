@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.randomchatme.app",
+      "sha256_cert_fingerprints": [
+        "2F:F4:DD:C4:8C:73:CB:8F:4E:DD:86:79:25:24:3E:0D:5E:75:81:AB:AD:B6:8C:6C:11:D3:3C:59:57:A4:BC:BD"
+      ]
+    }
+  }
+]
