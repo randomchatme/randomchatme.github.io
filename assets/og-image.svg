@@ -1,0 +1,35 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b0f3a"/>
+      <stop offset="0.45" stop-color="#121735"/>
+      <stop offset="1" stop-color="#0b0e1a"/>
+    </linearGradient>
+    <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#5b8cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+
+  <!-- chat bubble mark -->
+  <g transform="translate(90,165) scale(6)">
+    <path fill="url(#lg1)" d="M24 4C12.95 4 4 11.82 4 21.5c0 5.3 2.7 10.04 7 13.2v7.3l7.2-4.2c1.9.4 3.8.6 5.8.6 11.05 0 20-7.82 20-17.5S35.05 4 24 4z"/>
+    <circle cx="17" cy="21.5" r="2.6" fill="#fff"/>
+    <circle cx="24" cy="21.5" r="2.6" fill="#fff"/>
+    <circle cx="31" cy="21.5" r="2.6" fill="#fff"/>
+  </g>
+
+  <text x="470" y="290" font-family="Arial, sans-serif" font-size="72" font-weight="700" fill="#eef0f3">RandomChatMe</text>
+  <text x="470" y="350" font-family="Arial, sans-serif" font-size="32" fill="#a7add0">Free Anonymous Text Chat With Strangers</text>
+  <text x="470" y="400" font-family="Arial, sans-serif" font-size="26" fill="#a7add0">No signup &#8226; No video call &#8226; Moderation-first</text>
+
+  <g transform="translate(470,440)">
+    <rect x="0" y="0" width="150" height="44" rx="22" fill="#1b1d2a" stroke="#2c2f45"/>
+    <text x="75" y="29" font-family="Arial, sans-serif" font-size="20" fill="#eef0f3" text-anchor="middle">No Signup</text>
+    <rect x="166" y="0" width="190" height="44" rx="22" fill="#1b1d2a" stroke="#2c2f45"/>
+    <text x="261" y="29" font-family="Arial, sans-serif" font-size="20" fill="#eef0f3" text-anchor="middle">Text + Voice + Photo</text>
+    <rect x="372" y="0" width="150" height="44" rx="22" fill="#1b1d2a" stroke="#2c2f45"/>
+    <text x="447" y="29" font-family="Arial, sans-serif" font-size="20" fill="#eef0f3" text-anchor="middle">100% Free</text>
+  </g>
+</svg>

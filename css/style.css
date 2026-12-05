@@ -538,3 +538,38 @@ button {
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .modal-actions button { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: 13px; }
 .modal-actions button.danger { background: var(--danger); color: white; }
+
+/* ---------------- Site footer (internal links) ---------------- */
+.site-footer {
+  max-width: 480px;
+  margin: 24px auto 40px;
+  padding: 20px 16px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+}
+.site-footer nav a {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+.site-footer nav a:hover { color: var(--accent); text-decoration: underline; }
+.site-footer .copy { font-size: 11.5px; color: var(--muted); opacity: 0.8; }
+
+/* ---------------- Simple content pages (FAQ, legal, etc.) ---------------- */
+.page-content h2 { font-size: 15px; margin: 18px 0 6px; color: var(--text); }
+.page-content h2:first-child { margin-top: 0; }
+.page-content p, .page-content li { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.page-content ul, .page-content ol { padding-left: 20px; margin: 0 0 12px; }
+.faq-item { margin-bottom: 14px; }
+.faq-item summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); padding: 4px 0; }
+.faq-item p { margin: 6px 0 0; }
+.contact-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.contact-list li { margin-bottom: 8px; }
+.contact-list a { color: var(--accent); }
