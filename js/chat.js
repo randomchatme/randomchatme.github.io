@@ -21,6 +21,11 @@
   const emojiBtn = document.getElementById('emojiBtn');
   const emojiPanel = document.getElementById('emojiPanel');
   const startersEl = document.getElementById('starters');
+  const connBanner = document.getElementById('connBanner');
+  const searchingAnim = document.getElementById('searchingAnim');
+  const searchingText = document.getElementById('searchingText');
+  const queueStatus = document.getElementById('queueStatus');
+  const queueOnline = document.getElementById('queueOnline');
 
   const reportModal = document.getElementById('reportModal');
   const reportReason = document.getElementById('reportReason');
@@ -128,9 +133,77 @@
     statusText.textContent = text;
   }
 
-  const socket = io(BACKEND_URL, { transports: ['websocket', 'polling'] });
+  // ---------------- Connection banner ----------------
+  function showBanner(text, type, withRetry) {
+    connBanner.innerHTML = '';
+    connBanner.className = 'conn-banner ' + type;
+    const span = document.createElement('span');
+    span.textContent = text;
+    connBanner.appendChild(span);
+    if (withRetry) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Retry';
+      btn.addEventListener('click', () => {
+        showBanner('Dobara try kar rahe hain…', 'info', false);
+        socket.connect();
+      });
+      connBanner.appendChild(btn);
+    }
+  }
+  function hideBanner() {
+    connBanner.className = 'conn-banner hidden';
+  }
+
+  // ---------------- Searching animation + live queue status ----------------
+  let queuePollTimer = null;
+  function showSearching(text) {
+    searchingText.textContent = text || 'Stranger dhund rahe hain…';
+    searchingAnim.classList.remove('hidden');
+    pollQueueStatus();
+    clearInterval(queuePollTimer);
+    queuePollTimer = setInterval(pollQueueStatus, 5000);
+  }
+  function hideSearching() {
+    searchingAnim.classList.add('hidden');
+    clearInterval(queuePollTimer);
+  }
+  function pollQueueStatus() {
+    fetch(`${BACKEND_URL}/stats`)
+      .then((r) => r.json())
+      .then(({ online }) => {
+        if (typeof online === 'number' && online > 0) {
+          queueOnline.textContent = online;
+          queueStatus.classList.remove('hidden');
+        }
+      })
+      .catch(() => {});
+  }
+
+  // ---------------- Network online/offline ----------------
+  window.addEventListener('offline', () => {
+    showBanner('Internet connection chala gaya…', 'error', false);
+  });
+  window.addEventListener('online', () => {
+    showBanner('Wapas connect ho gaye — sync ho raha hai…', 'info', false);
+    if (!socket.connected) socket.connect();
+    setTimeout(hideBanner, 2500);
+  });
+
+  const socket = io(BACKEND_URL, { transports: ['websocket', 'polling'], reconnection: true });
+
+  // If the first connect takes too long (Render free-tier backend waking up
+  // from sleep can take 20-30s), tell the user what's happening instead of
+  // leaving them staring at "Connecting…".
+  let slowConnectTimer = setTimeout(() => {
+    if (!socket.connected) {
+      showBanner('Server ko jagaane me thoda time lag raha hai… thoda ruko.', 'warn', false);
+    }
+  }, 6000);
 
   socket.on('connect', () => {
+    clearTimeout(slowConnectTimer);
+    hideBanner();
     setStatus('Dhund rahe hain…');
     socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
   });
@@ -139,15 +212,37 @@
     setStatus('Connect nahi ho paya. Thodi der me try karo.');
   });
 
+  socket.on('disconnect', (reason) => {
+    if (reason === 'io client disconnect') return; // we disconnected on purpose
+    hideSearching();
+    showBanner('Connection toot gaya — dobara jodne ki koshish ho rahi hai…', 'warn', false);
+  });
+
+  socket.io.on('reconnect_attempt', () => {
+    showBanner('Dobara connect ho rahe hain…', 'warn', false);
+  });
+
+  socket.on('reconnect', () => {
+    hideBanner();
+    setStatus('Dhund rahe hain…');
+    socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
+  });
+
+  socket.io.on('reconnect_failed', () => {
+    showBanner('Connect nahi ho pa raha — internet check karo.', 'error', true);
+  });
+
   socket.on('status', ({ state, partner }) => {
     if (state === 'waiting') {
       setStatus('Partner dhund rahe hain…');
       addMessage('Waiting for a stranger…', 'sys');
+      showSearching();
     } else if (state === 'matched') {
       const label = partner && partner.nickname ? `${partner.avatar || '🙂'} ${partner.nickname}` : 'Stranger';
       setStatus(`${label} se connect ho gaya`);
       addMessage(`Connected with ${label} — say hi!`, 'sys');
       typingIndicator.classList.add('hidden');
+      hideSearching();
       showStarters();
     } else if (state === 'partner_left') {
       setStatus('Stranger chala gaya');
