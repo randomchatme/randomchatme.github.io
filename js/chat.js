@@ -16,6 +16,7 @@
   const imageBtn = document.getElementById('imageBtn');
   const imageInput = document.getElementById('imageInput');
   const voiceBtn = document.getElementById('voiceBtn');
+  const typingIndicator = document.getElementById('typingIndicator');
 
   const reportModal = document.getElementById('reportModal');
   const reportReason = document.getElementById('reportReason');
@@ -96,13 +97,16 @@
       const label = partner && partner.nickname ? `${partner.avatar || '🙂'} ${partner.nickname}` : 'Stranger';
       setStatus(`${label} se connect ho gaya`);
       addMessage(`Connected with ${label} — say hi!`, 'sys');
+      typingIndicator.classList.add('hidden');
     } else if (state === 'partner_left') {
       setStatus('Stranger chala gaya');
       addMessage('Stranger has disconnected.', 'sys');
+      typingIndicator.classList.add('hidden');
       socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'left') {
       setStatus('Dhund rahe hain…');
       messagesEl.innerHTML = '';
+      typingIndicator.classList.add('hidden');
       socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'banned') {
       setStatus('Ye account/device banned hai');
@@ -128,10 +132,39 @@
     addImageBubble(`data:${mime};base64,${data}`, 'them');
   });
 
+  socket.on('typing', () => {
+    typingIndicator.classList.remove('hidden');
+  });
+
+  socket.on('stop-typing', () => {
+    typingIndicator.classList.add('hidden');
+  });
+
+  // Debounced typing emitter: tell the partner once when typing starts, and
+  // again (stop-typing) after a short pause or when the message is sent.
+  let typingTimer = null;
+  let isTypingNow = false;
+  msgInput.addEventListener('input', () => {
+    if (!isTypingNow) {
+      isTypingNow = true;
+      socket.emit('typing');
+    }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      isTypingNow = false;
+      socket.emit('stop-typing');
+    }, 1500);
+  });
+
   composer.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = msgInput.value.trim();
     if (!text) return;
+    clearTimeout(typingTimer);
+    if (isTypingNow) {
+      isTypingNow = false;
+      socket.emit('stop-typing');
+    }
     socket.emit('message', text);
     addMessage(text, 'me');
     msgInput.value = '';

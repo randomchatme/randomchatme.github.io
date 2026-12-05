@@ -36,6 +36,9 @@ body {
 
 h1 { margin: 0 0 4px; font-size: 26px; }
 .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+.online-count { font-size: 13px; color: var(--muted); margin: -12px 0 20px; }
+.online-count.hidden { display: none; }
+.online-count span { font-weight: 600; color: var(--text, inherit); }
 
 .field { display: block; margin-bottom: 18px; }
 .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
@@ -143,6 +146,14 @@ button {
 .msg.me { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 4px; }
 .msg.them { align-self: flex-start; background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .msg.sys { align-self: center; color: var(--muted); font-size: 12.5px; background: none; }
+
+.typing-indicator {
+  padding: 0 16px 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+.typing-indicator.hidden { display: none; }
 
 .composer {
   display: flex;

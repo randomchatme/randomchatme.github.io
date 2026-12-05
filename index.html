@@ -38,6 +38,7 @@
     <div class="card">
       <h1>RandomChatMe</h1>
       <p class="sub">Random strangers se anonymous chat — text, voice notes aur photos. No video calls, no signup.</p>
+      <p id="onlineCount" class="online-count hidden">🟢 <span id="onlineNum">—</span> log abhi online hain</p>
 
       <div class="profile-setup">
         <span class="field-label">Apna look choose karo</span>
@@ -78,7 +79,18 @@
     <p>Interest daal kar similar logon se match ho sakte ho, ya khali chhod kar bilkul random chat shuru kar sakte ho. Chat anonymous rehti hai — sirf wahi nickname/avatar dikhta hai jo aap khud choose karte ho, koi personal detail share nahi hota.</p>
   </section>
 
+  <script src="js/config.js"></script>
   <script>
+    fetch(`${BACKEND_URL}/stats`)
+      .then((r) => r.json())
+      .then(({ online }) => {
+        if (typeof online === 'number' && online > 0) {
+          document.getElementById('onlineNum').textContent = online;
+          document.getElementById('onlineCount').classList.remove('hidden');
+        }
+      })
+      .catch(() => {}); // backend asleep/unreachable — silently skip, no big deal
+
     const AVATARS = ['🙂','😎','🐱','🐼','🦊','🐸','🤖','👻','🦁','🐧','🐵','🦄'];
     const avatarPicker = document.getElementById('avatarPicker');
     let selectedAvatar = localStorage.getItem('rc_avatar') || AVATARS[0];
