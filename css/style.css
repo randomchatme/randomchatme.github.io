@@ -237,11 +237,13 @@ button {
 }
 
 .chat-header .actions { display: flex; gap: 8px; align-items: center; }
-.chat-header button {
+.chat-header button, .chat-header .actions a {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--text);
   font-size: 13px;
   padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
 }
 .chat-header button.danger { background: rgba(255,91,110,0.15); color: var(--danger); }
 
