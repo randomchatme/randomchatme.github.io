@@ -13,20 +13,25 @@
       <span id="statusText">Connecting…</span>
       <div class="actions">
         <button id="skipBtn">Skip</button>
+        <button id="blockBtn" class="danger" title="Ye stranger dobara match nahi hoga">Block</button>
         <button id="reportBtn" class="danger">Report</button>
       </div>
     </header>
 
     <div id="messages" class="messages"></div>
+    <div id="starters" class="starters hidden"></div>
     <div id="typingIndicator" class="typing-indicator hidden">Stranger type kar raha hai…</div>
 
+    <div id="emojiPanel" class="emoji-panel hidden"></div>
     <form id="composer" class="composer">
+      <button type="button" id="emojiBtn" class="icon-btn" title="Emoji">😊</button>
       <button type="button" id="imageBtn" class="icon-btn" title="Photo bhejo">📷</button>
       <button type="button" id="voiceBtn" class="icon-btn" title="Voice note (max 15s)">🎤</button>
       <input id="imageInput" type="file" accept="image/*" hidden>
       <input id="msgInput" type="text" maxlength="1000" placeholder="Message type karo…" autocomplete="off">
       <button type="submit">Send</button>
     </form>
+    <p class="safety-link"><a href="safety.html" target="_blank" rel="noopener">🛡 Safety Center</a></p>
   </main>
 
   <div id="reportModal" class="modal hidden">

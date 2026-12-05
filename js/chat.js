@@ -12,27 +12,42 @@
   const composer = document.getElementById('composer');
   const msgInput = document.getElementById('msgInput');
   const skipBtn = document.getElementById('skipBtn');
+  const blockBtn = document.getElementById('blockBtn');
   const reportBtn = document.getElementById('reportBtn');
   const imageBtn = document.getElementById('imageBtn');
   const imageInput = document.getElementById('imageInput');
   const voiceBtn = document.getElementById('voiceBtn');
   const typingIndicator = document.getElementById('typingIndicator');
+  const emojiBtn = document.getElementById('emojiBtn');
+  const emojiPanel = document.getElementById('emojiPanel');
+  const startersEl = document.getElementById('starters');
 
   const reportModal = document.getElementById('reportModal');
   const reportReason = document.getElementById('reportReason');
   const reportCancel = document.getElementById('reportCancel');
   const reportSend = document.getElementById('reportSend');
 
-  function addMessage(text, cls) {
+  function fmtTime(at) {
+    const d = new Date(at || Date.now());
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addMessage(text, cls, at) {
     const div = document.createElement('div');
     div.className = 'msg ' + cls;
     div.textContent = text;
+    if (cls === 'me' || cls === 'them') {
+      const time = document.createElement('span');
+      time.className = 'msg-time';
+      time.textContent = fmtTime(at);
+      div.appendChild(time);
+    }
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
   }
 
-  function addVoiceBubble(dataUrl, duration, cls) {
+  function addVoiceBubble(dataUrl, duration, cls, at) {
     const wrap = document.createElement('div');
     wrap.className = 'msg media ' + cls;
     const bubble = document.createElement('div');
@@ -49,14 +64,18 @@
     const dur = document.createElement('span');
     dur.className = 'dur';
     dur.textContent = Math.round(duration || 0) + 's voice note';
+    const time = document.createElement('span');
+    time.className = 'msg-time';
+    time.textContent = fmtTime(at);
     bubble.appendChild(btn);
     bubble.appendChild(dur);
+    bubble.appendChild(time);
     wrap.appendChild(bubble);
     messagesEl.appendChild(wrap);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
-  function addImageBubble(dataUrl, cls) {
+  function addImageBubble(dataUrl, cls, at) {
     const wrap = document.createElement('div');
     wrap.className = 'msg media ' + cls;
     const bubble = document.createElement('div');
@@ -66,12 +85,43 @@
     const veil = document.createElement('div');
     veil.className = 'veil';
     veil.textContent = '👁 Tap to view';
+    const time = document.createElement('span');
+    time.className = 'msg-time img-time';
+    time.textContent = fmtTime(at);
     bubble.appendChild(img);
     bubble.appendChild(veil);
+    bubble.appendChild(time);
     bubble.addEventListener('click', () => bubble.classList.toggle('revealed'));
     wrap.appendChild(bubble);
     messagesEl.appendChild(wrap);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ---------------- Conversation starters ----------------
+  const STARTERS = [
+    '👋 Hi! Kaise ho?',
+    '🎬 Konsi movie/show dekh rahe ho aajkal?',
+    '🎵 Favorite gaana kaunsa hai?',
+    '🌆 Kis city se ho?',
+  ];
+  function showStarters() {
+    startersEl.innerHTML = '';
+    STARTERS.forEach((s) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'starter-chip';
+      chip.textContent = s;
+      chip.addEventListener('click', () => {
+        msgInput.value = s.replace(/^[^\s]+\s/, ''); // drop the leading emoji
+        msgInput.focus();
+        hideStarters();
+      });
+      startersEl.appendChild(chip);
+    });
+    startersEl.classList.remove('hidden');
+  }
+  function hideStarters() {
+    startersEl.classList.add('hidden');
   }
 
   function setStatus(text) {
@@ -98,15 +148,18 @@
       setStatus(`${label} se connect ho gaya`);
       addMessage(`Connected with ${label} — say hi!`, 'sys');
       typingIndicator.classList.add('hidden');
+      showStarters();
     } else if (state === 'partner_left') {
       setStatus('Stranger chala gaya');
       addMessage('Stranger has disconnected.', 'sys');
       typingIndicator.classList.add('hidden');
+      hideStarters();
       socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'left') {
       setStatus('Dhund rahe hain…');
       messagesEl.innerHTML = '';
       typingIndicator.classList.add('hidden');
+      hideStarters();
       socket.emit('find-partner', { interest, nickname: myNickname, avatar: myAvatar });
     } else if (state === 'banned') {
       setStatus('Ye account/device banned hai');
@@ -120,16 +173,19 @@
     }
   });
 
-  socket.on('message', ({ text }) => {
-    addMessage(text, 'them');
+  socket.on('message', ({ text, at }) => {
+    hideStarters();
+    addMessage(text, 'them', at);
   });
 
-  socket.on('voice', ({ data, mime, duration }) => {
-    addVoiceBubble(`data:${mime};base64,${data}`, duration, 'them');
+  socket.on('voice', ({ data, mime, duration, at }) => {
+    hideStarters();
+    addVoiceBubble(`data:${mime};base64,${data}`, duration, 'them', at);
   });
 
-  socket.on('image', ({ data, mime }) => {
-    addImageBubble(`data:${mime};base64,${data}`, 'them');
+  socket.on('image', ({ data, mime, at }) => {
+    hideStarters();
+    addImageBubble(`data:${mime};base64,${data}`, 'them', at);
   });
 
   socket.on('typing', () => {
@@ -165,13 +221,22 @@
       isTypingNow = false;
       socket.emit('stop-typing');
     }
+    const at = Date.now();
     socket.emit('message', text);
-    addMessage(text, 'me');
+    addMessage(text, 'me', at);
     msgInput.value = '';
+    hideStarters();
   });
 
   skipBtn.addEventListener('click', () => {
     socket.emit('skip');
+  });
+
+  blockBtn.addEventListener('click', () => {
+    const ok = window.confirm('Is stranger ko block kar doon? Aap dono dobara kabhi match nahi honge.');
+    if (!ok) return;
+    socket.emit('block');
+    addMessage('Stranger ko block kar diya gaya.', 'sys');
   });
 
   reportBtn.addEventListener('click', () => {
@@ -233,7 +298,8 @@
   async function sendVoiceBlob(blob, durationSec) {
     const base64 = await blobToBase64(blob);
     socket.emit('voice', { data: base64, mime: blob.type, duration: durationSec });
-    addVoiceBubble(URL.createObjectURL(blob), durationSec, 'me');
+    addVoiceBubble(URL.createObjectURL(blob), durationSec, 'me', Date.now());
+    hideStarters();
   }
 
   // Press-and-hold on desktop (mouse) and mobile (touch) to record.
@@ -312,9 +378,43 @@
         return;
       }
       socket.emit('image', { data: base64, mime: 'image/jpeg' });
-      addImageBubble(dataUrl, 'me');
+      addImageBubble(dataUrl, 'me', Date.now());
+      hideStarters();
     } catch (e) {
       addMessage('Image process nahi ho payi.', 'sys');
     }
+  });
+
+  // ---------------- Emoji picker ----------------
+  const EMOJIS = [
+    '😀', '😂', '😍', '😅', '😉', '😊', '🙂', '😎',
+    '😢', '😭', '😡', '😱', '🤔', '🙄', '😴', '🤤',
+    '👍', '👎', '👏', '🙏', '💪', '✌️', '🤝', '👋',
+    '❤️', '🔥', '🎉', '😘', '🥳', '😏', '🤗', '😜',
+  ];
+  let emojiPanelBuilt = false;
+  function buildEmojiPanel() {
+    if (emojiPanelBuilt) return;
+    EMOJIS.forEach((e) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emoji-opt';
+      btn.textContent = e;
+      btn.addEventListener('click', () => {
+        msgInput.value += e;
+        msgInput.focus();
+      });
+      emojiPanel.appendChild(btn);
+    });
+    emojiPanelBuilt = true;
+  }
+  emojiBtn.addEventListener('click', () => {
+    buildEmojiPanel();
+    emojiPanel.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (emojiPanel.classList.contains('hidden')) return;
+    if (e.target === emojiBtn || emojiPanel.contains(e.target)) return;
+    emojiPanel.classList.add('hidden');
   });
 })();
